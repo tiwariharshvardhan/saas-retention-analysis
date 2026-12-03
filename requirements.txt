@@ -1,4 +1,6 @@
 pandas>=2.0
 plotly>=5.18
-streamlit>=1.32
+streamlit>=1.50
 numpy>=1.26
+google-cloud-bigquery[pandas]>=3.25
+google-genai>=1.0

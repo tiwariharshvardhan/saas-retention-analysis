@@ -3,11 +3,11 @@
 
 WITH customer_order_counts AS (
     SELECT
-        "Customer ID"   AS customer_id,
-        Region          AS region,
+        customer_id,
+        region,
         COUNT(*)        AS order_count
     FROM orders
-    GROUP BY "Customer ID", Region
+    GROUP BY customer_id, region
 ),
 
 region_stats AS (
@@ -23,12 +23,12 @@ region_stats AS (
 
 revenue_stats AS (
     SELECT
-        Region                              AS region,
-        ROUND(SUM(Sales), 2)               AS total_revenue,
-        ROUND(AVG(Sales), 2)               AS avg_order_value,
-        COUNT(*)                            AS total_orders
+        region,
+        ROUND(SUM(sales), 2)               AS total_revenue,
+        ROUND(AVG(sales), 2)               AS avg_order_value,
+        COUNT(*)                           AS total_orders
     FROM orders
-    GROUP BY Region
+    GROUP BY region
 )
 
 SELECT

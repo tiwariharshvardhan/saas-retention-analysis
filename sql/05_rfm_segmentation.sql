@@ -9,18 +9,18 @@
 -- so recency is measured relative to the data, not the calendar.
 
 WITH ref AS (
-    SELECT DATE(MAX("Order Date")) AS ref_date FROM orders
+    SELECT MAX(order_date) AS ref_date FROM orders
 ),
 
 customer_rfm AS (
     SELECT
-        "Customer ID"                                              AS customer_id,
-        CAST(JULIANDAY((SELECT ref_date FROM ref))
-             - JULIANDAY(DATE(MAX("Order Date"))) AS INTEGER)      AS recency_days,
-        COUNT(*)                                                   AS frequency,
-        ROUND(SUM(Sales), 2)                                       AS monetary
-    FROM orders
-    GROUP BY "Customer ID"
+        o.customer_id,
+        DATE_DIFF(r.ref_date, MAX(o.order_date), DAY)   AS recency_days,
+        COUNT(*)                                        AS frequency,
+        ROUND(SUM(o.sales), 2)                          AS monetary
+    FROM orders o
+    CROSS JOIN ref r
+    GROUP BY o.customer_id, r.ref_date
 ),
 
 scored AS (
@@ -30,9 +30,10 @@ scored AS (
         frequency,
         monetary,
         -- Recency: lower days = better, so invert the ntile order.
-        6 - NTILE(5) OVER (ORDER BY recency_days ASC)  AS r_score,
-        NTILE(5) OVER (ORDER BY frequency ASC)         AS f_score,
-        NTILE(5) OVER (ORDER BY monetary ASC)          AS m_score
+        -- customer_id breaks ties so scores are stable between runs.
+        6 - NTILE(5) OVER (ORDER BY recency_days ASC, customer_id)  AS r_score,
+        NTILE(5) OVER (ORDER BY frequency ASC, customer_id)         AS f_score,
+        NTILE(5) OVER (ORDER BY monetary ASC, customer_id)          AS m_score
     FROM customer_rfm
 ),
 

@@ -1,11 +1,11 @@
 -- Monthly revenue trend (MRR proxy).
--- Aggregates Sales by month, computes month-over-month growth %.
+-- Aggregates sales by month, computes month-over-month growth %.
 
 WITH monthly AS (
     SELECT
-        STRFTIME('%Y-%m', "Order Date")    AS month,
-        ROUND(SUM(Sales), 2)               AS revenue,
-        COUNT(DISTINCT "Customer ID")      AS active_customers,
+        FORMAT_DATE('%Y-%m', order_date)   AS month,
+        ROUND(SUM(sales), 2)               AS revenue,
+        COUNT(DISTINCT customer_id)        AS active_customers,
         COUNT(*)                           AS total_orders
     FROM orders
     GROUP BY month
@@ -26,6 +26,6 @@ SELECT
     revenue,
     active_customers,
     total_orders,
-    ROUND((revenue - prev_revenue) * 100.0 / prev_revenue, 1) AS mom_growth_pct
+    ROUND(SAFE_DIVIDE((revenue - prev_revenue) * 100.0, prev_revenue), 1) AS mom_growth_pct
 FROM with_growth
 ORDER BY month;
