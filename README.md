@@ -47,7 +47,8 @@ N is derived from the data itself — not assumed — so the threshold reflects 
 ```
 saas-retention-analysis/
 ├── data/
-│   └── saas_sales.csv            # raw Kaggle download (add manually — see below)
+│   ├── SaaS-Sales.csv            # full Kaggle dataset (gitignored — add manually, see below)
+│   └── SaaS-Sales-Sample-Data.csv # 49-row sample committed for reference
 ├── sql/
 │   ├── 01_cohort_retention.sql   # monthly cohort × retention % heatmap data
 │   ├── 02_churn_rate.sql         # monthly implied churn rate
@@ -66,7 +67,9 @@ saas-retention-analysis/
 
 ### 1. Get the data
 
-Download the dataset from [Kaggle](https://www.kaggle.com/datasets/nnthanh101/aws-saas-sales) and place it at `data/SaaS-Sales.csv`.
+Download the dataset from [Kaggle](https://www.kaggle.com/datasets/nnthanh101/aws-saas-sales) and place it at `data/SaaS-Sales.csv` (this file is gitignored; only a small sample, `data/SaaS-Sales-Sample-Data.csv`, is committed).
+
+To try the pipeline on the sample instead: `python pipeline.py --data data/SaaS-Sales-Sample-Data.csv`
 
 ### 2. Install dependencies
 
@@ -83,10 +86,10 @@ rm -f outputs/*.csv
 python pipeline.py
 ```
 
-This loads the raw CSV into SQLite, runs all four SQL queries, and writes the results to `outputs/`. The churn window is computed and printed:
+This loads the raw CSV into SQLite, runs all five SQL queries, and writes the results to `outputs/`. The churn window is computed and printed:
 
 ```
-Churn window: 4 months  (ceil(median_repurchase_interval × 2))
+Churn window: 2 months  (ceil(median_repurchase_interval × 2))
 ```
 
 ### 4. Launch the dashboard
