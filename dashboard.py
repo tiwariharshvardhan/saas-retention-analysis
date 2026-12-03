@@ -111,45 +111,77 @@ st.caption(
 # --------------------------------------------------------------------------- #
 # Ask Gemini
 # --------------------------------------------------------------------------- #
-st.subheader("Ask Gemini")
-st.caption(
-    "Need a chart that isn't below? Ask in plain English — e.g. "
-    "*“Monthly revenue by segment in 2023 as a line chart”* or "
-    "*“Top 10 industries by profit”*."
-)
+GEMINI_COLORS = "#4285f4, #9b72cb, #d96570"  # blue → purple → rose, Gemini's palette
+st.markdown(f"""
+<style>
+.st-key-ask_gemini {{
+  border: 1px solid rgba(155, 114, 203, .55);
+  border-radius: 16px;
+  padding: 1.25rem 1.5rem;
+  background: linear-gradient(135deg, rgba(66,133,244,.12), rgba(155,114,203,.12), rgba(217,101,112,.08));
+  box-shadow: 0 0 28px rgba(155, 114, 203, .25);
+}}
+.gemini-head {{ display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }}
+.gemini-title {{
+  font-size: 1.6rem; font-weight: 700; line-height: 1.2;
+  background: linear-gradient(90deg, {GEMINI_COLORS});
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}}
+.gemini-sub {{ opacity: .8; margin-top: .2rem; }}
+.st-key-ask_gemini [data-testid="stBaseButton-primaryFormSubmit"] {{
+  background: linear-gradient(90deg, {GEMINI_COLORS}); border: none; color: white;
+}}
+</style>
+""", unsafe_allow_html=True)
 
-with st.form("ask_gemini", clear_on_submit=True):
-    question = st.text_input(
-        "Question", max_chars=300, label_visibility="collapsed",
-        placeholder="What do you want to see?",
-    )
-    submitted = st.form_submit_button("Ask")
+with st.container(key="ask_gemini"):
+    st.markdown(f"""
+<div class="gemini-head">
+  <svg width="44" height="44" viewBox="0 0 24 24" role="img" aria-label="Gemini">
+    <defs><linearGradient id="gemini-g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4285f4"/><stop offset=".55" stop-color="#9b72cb"/><stop offset="1" stop-color="#d96570"/>
+    </linearGradient></defs>
+    <path fill="url(#gemini-g)" d="M12 0C12 6.6 17.4 12 24 12C17.4 12 12 17.4 12 24C12 17.4 6.6 12 0 12C6.6 12 12 6.6 12 0Z"/>
+  </svg>
+  <div>
+    <div class="gemini-title">Ask Gemini about this dashboard</div>
+    <div class="gemini-sub">Ask your own specific question in plain English. Gemini writes the query on the live data and draws the chart for you.</div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
-if submitted and question.strip():
-    per_visitor, whole_app = rate_limits()
-    visitor = st.context.headers.get("X-Forwarded-For", "local").split(",")[0].strip()
-    if not (per_visitor.allow(visitor) and whole_app.allow("all")):
-        st.warning("Too many questions right now — please try again later.")
-    else:
-        with st.spinner("Gemini is writing the query…"):
-            try:
-                context = ask.table_context(bq(), f"{dataset_id()}.orders")
-                spec = ask.ask_gemini(gemini(), GEMINI_MODEL, question, context)
-                result = ask.run_readonly(bq(), spec.sql, dataset_id())
-                st.session_state.setdefault("answers", []).insert(0, (question, spec, result))
-            except Exception as e:
-                st.error(f"Couldn't answer that: {e}")
+    with st.form("ask_gemini_form", clear_on_submit=True, border=False):
+        question = st.text_input(
+            "Question", max_chars=300, label_visibility="collapsed",
+            placeholder="e.g. Monthly revenue by segment in 2023 as a line chart  ·  Top 10 industries by profit",
+        )
+        submitted = st.form_submit_button("✨ Ask Gemini", type="primary")
 
-for asked, spec, result in st.session_state.get("answers", []):
-    with st.container(border=True):
-        st.markdown(f"**{asked}**")
-        fig = ask.make_figure(spec, result)
-        if fig is not None:
-            st.plotly_chart(fig, width="stretch")
+    if submitted and question.strip():
+        per_visitor, whole_app = rate_limits()
+        visitor = st.context.headers.get("X-Forwarded-For", "local").split(",")[0].strip()
+        if not (per_visitor.allow(visitor) and whole_app.allow("all")):
+            st.warning("Too many questions right now — please try again later.")
         else:
-            st.dataframe(result, hide_index=True, width="stretch")
-        with st.expander("Show SQL"):
-            st.code(spec.sql, language="sql")
+            with st.spinner("Gemini is writing the query…"):
+                try:
+                    context = ask.table_context(bq(), f"{dataset_id()}.orders")
+                    spec = ask.ask_gemini(gemini(), GEMINI_MODEL, question, context)
+                    result = ask.run_readonly(bq(), spec.sql, dataset_id())
+                    st.session_state.setdefault("answers", []).insert(0, (question, spec, result))
+                except Exception as e:
+                    st.error(f"Couldn't answer that: {e}")
+
+    for asked, spec, result in st.session_state.get("answers", []):
+        with st.container(border=True):
+            st.markdown(f"**{asked}**")
+            fig = ask.make_figure(spec, result)
+            if fig is not None:
+                st.plotly_chart(fig, width="stretch")
+            else:
+                st.dataframe(result, hide_index=True, width="stretch")
+            with st.expander("Show SQL"):
+                st.code(spec.sql, language="sql")
 
 # --------------------------------------------------------------------------- #
 # 1. Cohort retention heatmap
