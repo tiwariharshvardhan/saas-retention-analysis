@@ -6,7 +6,7 @@ A live analytics dashboard for a B2B SaaS sales business. It answers five questi
 2. **Who churned?** — implied churn rate trend over time
 3. **Where?** — regional benchmarking by revenue, retention rate, and order value
 4. **Which customers matter most?** — RFM segmentation into Champions, Loyal, At Risk, New, and Lost
-5. **Anything else?** — ask Gemini in plain English and get a custom chart on the spot
+5. **Anything else?** — ask Gemini in any language and get a custom chart on the spot
 
 Built with **BigQuery + Gemini (Vertex AI) + Streamlit**, running on **Google Cloud Run**, using the [AWS SaaS Sales dataset](https://www.kaggle.com/datasets/nnthanh101/aws-saas-sales).
 
@@ -27,7 +27,7 @@ The first visit after a quiet period can take ~15 seconds while Cloud Run starts
 | Where the data lives | CSV files committed to the repo | A BigQuery table (`saas_retention.orders`) |
 | How charts get their numbers | `pipeline.py` precomputes them once into `outputs/*.csv` | The dashboard queries BigQuery on every visit (cached 10 min) |
 | New data | Re-run the pipeline, commit, push | Re-run `pipeline.py` — the dashboard picks it up |
-| Custom questions | Not possible | **Ask Gemini** builds any chart from a plain-English question |
+| Custom questions | Not possible | **Ask Gemini** builds any chart from a question in any language |
 | SQL dialect | SQLite | BigQuery Standard SQL |
 | Churn window | Computed in Python | Computed in SQL (`sql/00_churn_window.sql`) |
 | Hosting | Streamlit Community Cloud | Google Cloud Run |
@@ -76,7 +76,7 @@ Type a question like *“Monthly revenue by segment in 2023 as a line chart”* 
 
 | Section | What it shows |
 |---|---|
-| **Ask Gemini** | Any custom chart from a plain-English question, with its SQL. |
+| **Ask Gemini** | Any custom chart from a question in any language, with its SQL. |
 | **Cohort Retention Heatmap** | Green = retained, red = churned. Steepest row = worst cohort. |
 | **Implied Churn Rate** | Monthly churn % trend. Spike = retention event worth investigating. |
 | **Regional Benchmarking** | Revenue rank + retention rank side by side. Divergence = opportunity. |

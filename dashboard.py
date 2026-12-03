@@ -1,7 +1,7 @@
 """SaaS Customer Retention & Regional Revenue Dashboard.
 
 Queries the `orders` table in BigQuery live (loaded by pipeline.py) and renders:
-  - Ask Gemini: any custom chart from a plain-English question
+  - Ask Gemini: any custom chart from a question in any language
   1. Cohort retention heatmap
   2. Implied churn rate trend
   3. Regional benchmarking
@@ -145,7 +145,7 @@ with st.container(key="ask_gemini"):
   </svg>
   <div>
     <div class="gemini-title">Ask Gemini about this dashboard</div>
-    <div class="gemini-sub">Ask your own specific question in plain English. Gemini writes the query on the live data and draws the chart for you.</div>
+    <div class="gemini-sub">Ask your own specific question in any language. Gemini writes the query on the live data and draws the chart for you.</div>
   </div>
 </div>
 """, unsafe_allow_html=True)
