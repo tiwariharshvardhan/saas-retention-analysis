@@ -74,12 +74,12 @@ def load_data() -> tuple[dict[str, pd.DataFrame], int]:
         "cohort":   start_sql("01_cohort_retention.sql"),
         "regional": start_sql("03_regional_benchmarks.sql"),
         "revenue":  start_sql("04_revenue_trend.sql"),
-        "rfm":      start_sql("05_rfm_segmentation.sql"),
     }
     window = to_df(window_job)
     churn_months = int(window["churn_months"].iloc[0]) if len(window) else 3  # nobody repurchased
-    jobs["churn"] = start_sql("02_churn_rate.sql",
-                              [bigquery.ScalarQueryParameter("churn_months", "INT64", churn_months)])
+    window_param = [bigquery.ScalarQueryParameter("churn_months", "INT64", churn_months)]
+    jobs["churn"] = start_sql("02_churn_rate.sql", window_param)
+    jobs["rfm"] = start_sql("05_rfm_segmentation.sql", window_param)
     return {k: to_df(job) for k, job in jobs.items()}, churn_months
 
 
@@ -232,7 +232,7 @@ if not drop.empty:
 # 2. Implied churn rate trend
 # --------------------------------------------------------------------------- #
 st.subheader("Implied Churn Rate Over Time")
-st.caption(f"Monthly % of customers with no order in the past {churn_months} months.")
+st.caption(f"Each month: % of customers acquired so far whose latest order is more than {churn_months} months old.")
 
 churn = data["churn"]
 fig_churn = px.line(
@@ -275,12 +275,12 @@ with col1:
     st.plotly_chart(fig_rev, width="stretch")
 
 with col2:
-    st.markdown("**Retention rate by region**")
+    st.markdown("**Net revenue retention by region** (last 12 months vs the 12 before)")
     fig_ret = px.bar(
-        reg.sort_values("retention_rate_pct", ascending=True),
-        x="retention_rate_pct", y="region", orientation="h",
-        labels={"retention_rate_pct": "Retention rate (%)", "region": "Region"},
-        color="retention_rate_pct", color_continuous_scale="RdYlGn",
+        reg.sort_values("nrr_pct", ascending=True),
+        x="nrr_pct", y="region", orientation="h",
+        labels={"nrr_pct": "Net revenue retention (%)", "region": "Region"},
+        color="nrr_pct", color_continuous_scale="RdYlGn",
     )
     fig_ret.update_layout(
         margin=dict(l=10, r=10, t=30, b=10),
@@ -293,16 +293,17 @@ st.markdown("**Full regional breakdown**")
 disp = reg.copy()
 disp["total_revenue"] = disp["total_revenue"].map("${:,.0f}".format)
 disp["avg_order_value"] = disp["avg_order_value"].map("${:,.0f}".format)
-disp["retention_rate_pct"] = disp["retention_rate_pct"].map("{:.1f}%".format)
-disp.columns = ["Region", "Customers", "Repeat Customers", "Retention %",
+disp["nrr_pct"] = disp["nrr_pct"].map("{:.1f}%".format)
+disp.columns = ["Region", "Customers", "Net Revenue Retention",
                 "Total Revenue", "Avg Order Value", "Total Orders"]
 st.dataframe(disp, hide_index=True, width="stretch")
 
 top_region = reg.loc[reg["total_revenue"].idxmax(), "region"]
-low_ret_region = reg.loc[reg["retention_rate_pct"].idxmin(), "region"]
+low_nrr = reg.loc[reg["nrr_pct"].idxmin()]
 st.info(
     f"**Top revenue region:** {top_region}.  "
-    f"**Lowest retention:** {low_ret_region} — priority market for retention intervention."
+    f"**Lowest net revenue retention:** {low_nrr['region']} ({low_nrr['nrr_pct']:.1f}%) — "
+    "existing customers there grow their spend the least."
 )
 
 # --------------------------------------------------------------------------- #
@@ -346,13 +347,14 @@ st.info(
 # --------------------------------------------------------------------------- #
 st.subheader("Customer Segmentation (RFM)")
 st.caption(
-    "Every customer scored 1–5 on Recency, Frequency, Monetary, then mapped to "
-    "a segment. Recency is measured from the latest order date in the dataset."
+    f"Lost = no order for more than {churn_months} months. At Risk = missed the latest month. "
+    "The rest are scored 1–5 on orders and revenue: Champions are top 40% on both, "
+    "Loyal on one. Recency is measured from the latest order date in the dataset."
 )
 
 rfm = data["rfm"]
 
-SEGMENT_ORDER = ["Champions", "Loyal", "At Risk", "New", "Lost"]
+SEGMENT_ORDER = ["Champions", "Loyal", "Regular", "At Risk", "Lost"]
 summary = (
     rfm.groupby("segment")
     .agg(
@@ -395,7 +397,7 @@ seg_disp["avg_frequency"] = seg_disp["avg_frequency"].map("{:.1f}".format)
 seg_disp["avg_monetary"] = seg_disp["avg_monetary"].map("${:,.0f}".format)
 seg_disp["total_revenue"] = seg_disp["total_revenue"].map("${:,.0f}".format)
 seg_disp.columns = ["Segment", "Customers", "Avg Recency (days)",
-                    "Avg Frequency", "Avg Monetary", "Total Revenue"]
+                    "Avg Orders", "Avg Monetary", "Total Revenue"]
 st.dataframe(seg_disp, hide_index=True, width="stretch")
 
 total_rev = rfm["monetary"].sum()

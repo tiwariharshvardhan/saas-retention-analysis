@@ -5,7 +5,7 @@ A live analytics dashboard for a B2B SaaS sales business. It answers five questi
 1. **Who retained?** — cohort heatmap showing monthly retention at M0–M6
 2. **Who churned?** — implied churn rate trend over time
 3. **Where?** — regional benchmarking by revenue, retention rate, and order value
-4. **Which customers matter most?** — RFM segmentation into Champions, Loyal, At Risk, New, and Lost
+4. **Which customers matter most?** — RFM segmentation into Champions, Loyal, Regular, At Risk, and Lost
 5. **Anything else?** — ask Gemini in any language and get a custom chart on the spot
 
 Built with **BigQuery + Gemini (Vertex AI) + Streamlit**, running on **Google Cloud Run**, using the [AWS SaaS Sales dataset](https://www.kaggle.com/datasets/nnthanh101/aws-saas-sales).
@@ -79,9 +79,9 @@ Type a question like *“Monthly revenue by segment in 2023 as a line chart”* 
 | **Ask Gemini** | Any custom chart from a question in any language, with its SQL. |
 | **Cohort Retention Heatmap** | Green = retained, red = churned. Steepest row = worst cohort. |
 | **Implied Churn Rate** | Monthly churn % trend. Spike = retention event worth investigating. |
-| **Regional Benchmarking** | Revenue rank + retention rank side by side. Divergence = opportunity. |
+| **Regional Benchmarking** | Revenue and net revenue retention (NRR) side by side. Low NRR = existing customers not growing. |
 | **Revenue Trend** | MRR proxy with MoM growth %. Acceleration or deceleration visible at a glance. |
-| **Customer Segmentation (RFM)** | Customers grouped into Champions, Loyal, At Risk, New, and Lost. |
+| **Customer Segmentation (RFM)** | Customers grouped into Champions, Loyal, Regular, At Risk, and Lost. |
 
 ---
 
@@ -116,7 +116,7 @@ saas-retention-analysis/
 │   ├── 00_churn_window.sql        # churn window N from repurchase intervals
 │   ├── 01_cohort_retention.sql    # monthly cohort × retention % heatmap data
 │   ├── 02_churn_rate.sql          # monthly implied churn rate
-│   ├── 03_regional_benchmarks.sql # revenue + retention by region
+│   ├── 03_regional_benchmarks.sql # revenue + net revenue retention by region
 │   ├── 04_revenue_trend.sql       # MRR proxy + MoM growth
 │   └── 05_rfm_segmentation.sql    # RFM scores + customer segments
 ├── Screenshots/                   # images used in this README
@@ -136,10 +136,10 @@ Each `.sql` file is a standalone, readable BigQuery Standard SQL query — no OR
 |---|---|
 | `00_churn_window.sql` | Churn window N in months |
 | `01_cohort_retention.sql` | Cohort month × month-number retention % |
-| `02_churn_rate.sql` | Monthly churn rate (uses the `@churn_months` parameter) |
-| `03_regional_benchmarks.sql` | Revenue, repeat customers, retention % by region |
+| `02_churn_rate.sql` | Monthly churn rate among customers acquired so far (uses `@churn_months`) |
+| `03_regional_benchmarks.sql` | Revenue, orders, avg order value and NRR by region |
 | `04_revenue_trend.sql` | Monthly revenue + MoM growth % |
-| `05_rfm_segmentation.sql` | Recency, frequency, monetary scores + customer segment |
+| `05_rfm_segmentation.sql` | Frequency and monetary scores + customer segment (uses `@churn_months`) |
 
 ---
 

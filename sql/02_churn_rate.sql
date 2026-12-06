@@ -1,50 +1,40 @@
 -- Implied churn rate by month.
 --
--- A customer is "churned" if they have no order within @churn_months months
--- after their last purchase. @churn_months comes from 00_churn_window.sql
--- (ceil(median_repurchase_interval * 2)) and is passed in as a query parameter.
+-- For each month, look at every customer acquired by then (first order on or
+-- before that month). A customer is "churned" in that month if their latest
+-- order up to that month is more than @churn_months months earlier.
+-- @churn_months comes from 00_churn_window.sql and is passed in as a parameter.
 --
--- Active customers in a given month = placed at least one order in that month
--- OR placed an order within the last @churn_months months.
--- Churned customers = last order was more than @churn_months months ago
--- relative to the reporting month.
+-- Only orders up to each month are used, so a customer who comes back later
+-- still counts as churned during the gap.
 
-WITH last_order_per_customer AS (
-    SELECT customer_id, MAX(order_date) AS last_order_date
+WITH order_months AS (
+    SELECT DISTINCT customer_id, DATE_TRUNC(order_date, MONTH) AS order_month
     FROM orders
-    GROUP BY customer_id
 ),
 
--- All months in the dataset range
 months AS (
-    SELECT DISTINCT DATE_TRUNC(order_date, MONTH) AS month_start
-    FROM orders
+    SELECT DISTINCT order_month AS month_start
+    FROM order_months
 ),
 
-customer_months AS (
+-- each customer's latest order month on or before each reporting month
+last_seen AS (
     SELECT
         m.month_start,
-        l.customer_id,
-        -- calendar months between last order and reporting month
-        DATE_DIFF(m.month_start, l.last_order_date, MONTH) AS months_since_last_order
+        o.customer_id,
+        MAX(o.order_month) AS last_order_month
     FROM months m
-    CROSS JOIN last_order_per_customer l
-    WHERE m.month_start >= DATE_TRUNC(l.last_order_date, MONTH)
-),
-
-monthly_status AS (
-    SELECT
-        month_start,
-        customer_id,
-        CASE WHEN months_since_last_order > @churn_months THEN 1 ELSE 0 END AS is_churned
-    FROM customer_months
+    JOIN order_months o ON o.order_month <= m.month_start
+    GROUP BY m.month_start, o.customer_id
 )
 
 SELECT
-    FORMAT_DATE('%Y-%m', month_start)                                    AS month,
-    COUNT(DISTINCT customer_id)                                          AS total_customers,
-    SUM(is_churned)                                                      AS churned_customers,
-    ROUND(SUM(is_churned) * 100.0 / COUNT(DISTINCT customer_id), 1)     AS churn_rate_pct
-FROM monthly_status
+    FORMAT_DATE('%Y-%m', month_start)                                              AS month,
+    COUNT(*)                                                                       AS total_customers,
+    COUNTIF(DATE_DIFF(month_start, last_order_month, MONTH) > @churn_months)       AS churned_customers,
+    ROUND(COUNTIF(DATE_DIFF(month_start, last_order_month, MONTH) > @churn_months)
+          * 100.0 / COUNT(*), 1)                                                   AS churn_rate_pct
+FROM last_seen
 GROUP BY month
 ORDER BY month;
