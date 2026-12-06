@@ -216,13 +216,15 @@ st.plotly_chart(fig_cohort, width="stretch")
 
 # Auto-insight: worst retention drop
 m0 = cohort[cohort["month_number"] == 0].set_index("cohort_month")["retention_pct"]
-m1 = cohort[cohort["month_number"] == 1].set_index("cohort_month")["retention_pct"]
-drop = (m0 - m1).dropna()
+# No M1 row means nobody came back, so it is 0%, not missing.
+# shortcut: assumes every cohort's M1 is already in the past, true for this dataset (cohorts end 2020); revisit if new customers arrive.
+m1 = cohort[cohort["month_number"] == 1].set_index("cohort_month")["retention_pct"].reindex(m0.index, fill_value=0)
+drop = m0 - m1
 if not drop.empty:
-    worst_cohort = drop.idxmax()
+    worst = drop[drop == drop.max()].index  # ties: name every cohort with the same drop
     st.info(
-        f"**Biggest M0→M1 drop:** cohort **{worst_cohort}** lost "
-        f"**{drop[worst_cohort]:.1f}%** of customers after the first month — "
+        f"**Biggest M0→M1 drop:** cohort{'s' if len(worst) > 1 else ''} **{', '.join(worst)}** lost "
+        f"**{drop.max():.1f}%** of customers after the first month — "
         "the highest early churn across all cohorts."
     )
 
